@@ -154,8 +154,8 @@ if ($shouldDrop) {
     Write-Host "Removendo banco de dados PostgreSQL '$dbName'..." -ForegroundColor Yellow
     try {
         $env:PGPASSWORD = $dbPass
-        # Executa o dropdb forcando o encerramento de conexoes ativas (-f)
-        & $dropdbPath -f -h $dbHost -p $dbPort -U $dbUser $dbName --if-exists
+        # Executa o dropdb forcando o encerramento de conexoes ativas (-f) e com a ordem de argumentos correta
+        & $dropdbPath -f -h $dbHost -p $dbPort -U $dbUser --if-exists $dbName
         Write-Host "[OK] Banco de dados '$dbName' removido por completo!" -ForegroundColor Green
     } catch {
         if (-not $prismaResetSuccess) {
