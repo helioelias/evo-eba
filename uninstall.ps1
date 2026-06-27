@@ -150,6 +150,12 @@ if (Test-Path $migrationsPath) {
     Remove-Item -Path $migrationsPath -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+$instancesPath = Join-Path $PSScriptRoot "instances"
+if (Test-Path $instancesPath) {
+    Write-Host "Removendo arquivos de conexao das instancias locais..." -ForegroundColor Gray
+    Get-ChildItem -Path $instancesPath -Recurse -Exclude ".gitkeep" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 Write-Host ""
 Write-Host "=========================================================" -ForegroundColor Green
 Write-Host "Desinstalacao Concluida! O ambiente esta limpo de novo." -ForegroundColor Green
