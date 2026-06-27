@@ -104,7 +104,38 @@ if (Test-Path $envPath) {
 }
 
 if ($shouldDrop) {
-    Write-Host "Localizando utilitario dropdb do PostgreSQL..." -ForegroundColor Yellow
+    # Tenta criar um .env temporario se ele foi deletado mas o usuario inseriu dados manuais
+    $createdTempEnv = $false
+    if (-not (Test-Path $envPath)) {
+        Write-Host "Criando arquivo .env temporario para o Prisma..." -ForegroundColor Gray
+        $tempUri = "postgresql://${dbUser}:${dbPass}@${dbHost}:${dbPort}/${dbName}?schema=public"
+        "DATABASE_PROVIDER=postgresql`nDATABASE_CONNECTION_URI='$tempUri'" | Set-Content $envPath
+        $createdTempEnv = $true
+    }
+    
+    # 1. Tentar resetar via Prisma (Mais garantido e limpa tabelas sem precisar de dropdb no PATH)
+    $prismaResetSuccess = $false
+    Write-Host "Zerando tabelas e limpando dados do banco via Prisma..." -ForegroundColor Yellow
+    try {
+        $env:DATABASE_PROVIDER = "postgresql"
+        $proc = Start-Process node -ArgumentList "runWithProvider.js `"npx prisma db push --force-reset --schema prisma/DATABASE_PROVIDER-schema.prisma`"" -WorkingDirectory $PSScriptRoot -NoNewWindow -Wait -PassThru
+        if ($proc.ExitCode -eq 0) {
+            Write-Host "[OK] Banco de dados limpo com sucesso via Prisma!" -ForegroundColor Green
+            $prismaResetSuccess = $true
+        } else {
+            Write-Warning "O comando Prisma falhou com codigo de saida: $($proc.ExitCode)"
+        }
+    } catch {
+        Write-Warning "Nao foi possivel resetar o banco via Prisma: $_"
+    }
+    
+    # Remove o .env temporario se foi criado
+    if ($createdTempEnv) {
+        Remove-Item -Path $envPath -Force -ErrorAction SilentlyContinue
+    }
+    
+    # 2. Tentar remover a base por completo usando o dropdb
+    Write-Host "Localizando utilitario dropdb do PostgreSQL para remocao completa..." -ForegroundColor Yellow
     $dropdbPath = "dropdb"
     if (-not (Get-Command dropdb -ErrorAction SilentlyContinue)) {
         $pgBaseDir = "C:\Program Files\PostgreSQL"
@@ -125,10 +156,14 @@ if ($shouldDrop) {
         $env:PGPASSWORD = $dbPass
         # Executa o dropdb forcando o encerramento de conexoes ativas (-f)
         & $dropdbPath -f -h $dbHost -p $dbPort -U $dbUser $dbName --if-exists
-        Write-Host "[OK] Banco de dados '$dbName' removido!" -ForegroundColor Green
+        Write-Host "[OK] Banco de dados '$dbName' removido por completo!" -ForegroundColor Green
     } catch {
-        Write-Warning "Falha na remocao automatica do banco: $_"
-        Write-Warning "Caso necessario, apague o banco manualmente no seu pgAdmin."
+        if (-not $prismaResetSuccess) {
+            Write-Warning "Falha na remocao automatica do banco: $_"
+            Write-Warning "Caso necessario, apague o banco manualmente no seu pgAdmin."
+        } else {
+            Write-Host "[Info] O banco de dados nao pode ser excluido fisicamente (talvez por conexoes abertas), mas todas as tabelas e dados das instancias ja foram apagados com sucesso pelo Prisma!" -ForegroundColor Gray
+        }
     } finally {
         $env:PGPASSWORD = $null
     }
