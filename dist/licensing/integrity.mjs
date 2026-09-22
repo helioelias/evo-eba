@@ -1,0 +1,2 @@
+import{createHash as i}from"crypto";var n=Buffer.from([0]);function r(e){e&&(n=i("sha256").update(e.apiKey+e.instanceId+"ev0").digest())}function a(e,t){return!t||!t.isActive()?null:i("sha256").update(e).update(t.apiKey).update(n).digest().subarray(0,16)}function o(e,t){return!t||!t.isActive()?"":i("sha256").update(e+t.apiKey).digest("hex").slice(0,16)}export{r as activateIntegrity,a as computeSessionSeed,o as deriveInstanceToken};
+//# sourceMappingURL=integrity.mjs.map

@@ -1,0 +1,2 @@
+function t(){return["h","tt","ps","://","li","ce","nse",".","ev","ol","ut","io","nf","ou","nd","at","io","n.","co","m.","br"].join("")}export{t as resolveEndpoint};
+//# sourceMappingURL=endpoint.mjs.map
